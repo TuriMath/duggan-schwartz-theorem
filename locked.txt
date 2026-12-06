@@ -1,1 +1,4 @@
 # sha256  path. Statements locked after their A<->B PR merged. Lines are only ever added (scripts/gate.py, check 6).
+2f64aaa2c0d0e6a3639c754e46497e974e1ae3652f1f3b06b470595c631940ec  Theorems/DugganSchwartz/A.lean
+f5849ef06845230f07ad120a4ea5d419eb3ac63fc001a73c1f0b124743e54fe8  Theorems/DugganSchwartz/B.lean
+4944fed15e419a46bbfe95e90e0a53f069517d6c2d59f5c6f75bb3f2f37f6847  Theorems/DugganSchwartz/Equiv.lean
