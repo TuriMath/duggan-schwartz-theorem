@@ -3,35 +3,38 @@ import Mathlib
 /-!
 # Duggan–Schwartz theorem: statement B (Gauss)
 
+Source (issue #1, corrected 2026-12-06): Endriss, COMSOC slides 11–14, following Taylor (2002):
+"Any voting rule for m ⩾ 3 alternatives that is nonimposed and immune to manipulation by both
+optimistic and pessimistic voters must be weakly dictatorial."
+
 Elementary phrasing. A ballot is a *rank map*: voter `i` gives every candidate a distinct
-position `0, 1, …, |A| - 1`, where position `0` is the top choice and a smaller number means
-"preferred". That is a bijection `A ≃ Fin |A|`, i.e. a strict ranking of all candidates with no
-ties. The voting system returns a set of winners.
+position `0, 1, …, |A| - 1`, where `0` is the top choice and a smaller number means "preferred".
+That is a bijection `A ≃ Fin |A|`, i.e. a strict ranking of all candidates with no ties.
 
 ## Source quote → Lean, one line each
-* "for three or more candidates"                → `3 ≤ Fintype.card A`, `A` a finite type
-* "the preferences of certain individuals"     → a finite, nonempty type `N` of voters
-* "each individual ranks all candidates"        → `Ballot A := A ≃ Fin (Fintype.card A)`
-* "choose a nonempty set of winners"            → `F : (N → Ballot A) → Set A` with `(F P).Nonempty`
-* "1. not anonymous"                            → `¬ Anonymous F`: permuting ballots among voters
-                                                   (`P ∘ σ`) can change the winner set
-* "2. imposed (some candidates can never win)"  → `Imposed F`: `∃ a, ∀ P, a ∉ F P`
-* "3. every voter's top preference is in the set of winners"
-                                                → `TopsAlwaysWin F`: whenever `P i a = 0`, `a ∈ F P`
-* "4. manipulated by an optimistic voter … elect some candidate to a higher rank than all of
-  those … elected if that voter had voted honestly"
-                                                → `OptimisticManipulable F`: profiles `P`, `P'`
-                                                   differing only at voter `i`, and
-                                                   `x ∈ F P'` with `P i x < P i y` for all `y ∈ F P`
-* "… or by a pessimistic voter … exclude some candidate to a lower rank than all of those
-  candidates who were elected due that voter voting strategically"
-                                                → `PessimisticManipulable F`: `x ∈ F P` with
-                                                   `P i y < P i x` for all `y ∈ F P'`
-* "at least one of the following must hold"     → the four-way (five-way, with the two kinds of
-                                                   manipulation) disjunction in `Statement`
+* "m ⩾ 3 alternatives"                         → `A` a finite type with `3 ≤ Fintype.card A`
+* voters `i ∈ N`                                → `N` a finite, nonempty type
+* profile `R ∈ L(A)ⁿ`                           → `P : N → Ballot A`, `Ballot A := A ≃ Fin (card A)`
+* "irresolute voting rule F : L(A)ⁿ → 2^A \ {∅}" → `F : (N → Ballot A) → Set A`, `(F P).Nonempty`
+* "nonimposed … every alternative x … a profile R under which x is the unique winner:
+  F(R) = {x}"                                   → `NonImposed F`: `∀ x, ∃ P, F P = {x}`
+* "optimist … prefers X over Y whenever she prefers her favourite x ∈ X over her favourite
+  y ∈ Y"; "immune … if no optimistic voter can ever benefit from voting untruthfully"
+                                                → `¬ OptimistCanGain F`. A gain for voter `i`
+                                                  (true ballot `P i`, lie `P' i`, others fixed)
+                                                  means some `x ∈ F P'` ranks above every
+                                                  `y ∈ F P`, i.e. her favourite in `F P'` beats
+                                                  her favourite in `F P`
+* "pessimist … her least preferred x ∈ X over her least preferred y ∈ Y"; "immune …"
+                                                → `¬ PessimistCanGain F`: no `x ∈ F P` that
+                                                  ranks below every `y ∈ F P'`, i.e. her worst
+                                                  in `F P'` never beats her worst in `F P`
+* "weak dictator if top(Rᵢ) ∈ F(R) for every profile R"; "weakly dictatorial if it has (at
+  least) a weak dictator"                       → `WeaklyDictatorial F`:
+                                                  `∃ i, ∀ P a, P i a = 0 → a ∈ F P`
+* "must be"                                     → the implication in `Statement`
 
-Ranks are judged by voter `i`'s *true* ballot `P i` (the honest profile is `P`, the strategic one
-is `P'`).
+Ranks in the gain conditions are always read off voter `i`'s *true* ballot `P i`.
 -/
 
 namespace TuriMath.DugganSchwartz.B
@@ -41,38 +44,33 @@ abbrev Ballot (A : Type) [Fintype A] : Type := A ≃ Fin (Fintype.card A)
 
 variable {A N : Type} [Fintype A]
 
-/-- Anonymous: reshuffling the ballots among the voters never changes the winners. -/
-def Anonymous (F : (N → Ballot A) → Set A) : Prop :=
-  ∀ (P : N → Ballot A) (σ : Equiv.Perm N), F (fun j => P (σ j)) = F P
+/-- Nonimposed: every candidate is the sole winner at some profile. -/
+def NonImposed (F : (N → Ballot A) → Set A) : Prop :=
+  ∀ x : A, ∃ P : N → Ballot A, F P = {x}
 
-/-- Imposed: some candidate is a winner at no profile. -/
-def Imposed (F : (N → Ballot A) → Set A) : Prop :=
-  ∃ a : A, ∀ P : N → Ballot A, a ∉ F P
-
-/-- At every profile, every voter's top choice (rank `0`) is among the winners. -/
-def TopsAlwaysWin (F : (N → Ballot A) → Set A) : Prop :=
-  ∀ (P : N → Ballot A) (i : N) (a : A), (P i a : ℕ) = 0 → a ∈ F P
-
-/-- An optimistic voter `i` can gain: by switching from the honest ballot `P i` to `P' i`
-(others unchanged), some new winner is ranked (by `P i`) strictly above every honest winner. -/
-def OptimisticManipulable (F : (N → Ballot A) → Set A) : Prop :=
+/-- An optimistic voter `i` can gain: switching from the honest ballot `P i` to `P' i` (others
+unchanged) makes some winner ranked (by `P i`) strictly above every honest winner. -/
+def OptimistCanGain (F : (N → Ballot A) → Set A) : Prop :=
   ∃ (P P' : N → Ballot A) (i : N), (∀ j, j ≠ i → P' j = P j) ∧
     ∃ x ∈ F P', ∀ y ∈ F P, P i x < P i y
 
-/-- A pessimistic voter `i` can gain: by switching from `P i` to `P' i` (others unchanged), some
-honest winner is ranked (by `P i`) strictly below every new winner, so it is excluded. -/
-def PessimisticManipulable (F : (N → Ballot A) → Set A) : Prop :=
+/-- A pessimistic voter `i` can gain: switching from `P i` to `P' i` (others unchanged), some
+honest winner is ranked (by `P i`) strictly below every new winner. -/
+def PessimistCanGain (F : (N → Ballot A) → Set A) : Prop :=
   ∃ (P P' : N → Ballot A) (i : N), (∀ j, j ≠ i → P' j = P j) ∧
     ∃ x ∈ F P, ∀ y ∈ F P', P i y < P i x
 
-/-- **Duggan–Schwartz.** With at least three candidates, every voting system choosing a nonempty
-set of winners is not anonymous, or imposed, or always elects every voter's top choice, or is
-manipulable by an optimistic or by a pessimistic voter. -/
+/-- Some voter's top choice (rank `0`) is always among the winners. -/
+def WeaklyDictatorial (F : (N → Ballot A) → Set A) : Prop :=
+  ∃ i : N, ∀ (P : N → Ballot A) (a : A), (P i a : ℕ) = 0 → a ∈ F P
+
+/-- **Duggan–Schwartz.** With at least three candidates, a voting rule with nonempty winner sets
+that is nonimposed and that neither an optimistic nor a pessimistic voter can manipulate is
+weakly dictatorial. -/
 def Statement : Prop :=
   ∀ (A N : Type) [Fintype A] [Fintype N], 3 ≤ Fintype.card A → Nonempty N →
     ∀ F : (N → Ballot A) → Set A, (∀ P, (F P).Nonempty) →
-      ¬ Anonymous F ∨ Imposed F ∨ TopsAlwaysWin F ∨
-        OptimisticManipulable F ∨ PessimisticManipulable F
+      NonImposed F → ¬ OptimistCanGain F → ¬ PessimistCanGain F → WeaklyDictatorial F
 
 /-! ## Sanity section -/
 
@@ -80,53 +78,79 @@ def Statement : Prop :=
 def ballot3 (e : Equiv.Perm (Fin 3)) : Ballot (Fin 3) :=
   e.trans (finCongr (Fintype.card_fin 3).symm)
 
-/-- The hypotheses hold together: 3 candidates, 1 voter, "everyone wins" has nonempty output. -/
-example : 3 ≤ Fintype.card (Fin 3) ∧ Nonempty (Fin 1) ∧
-    ∀ P : Fin 1 → Ballot (Fin 3), ((fun _ => Set.univ : (Fin 1 → Ballot (Fin 3)) → Set (Fin 3)) P).Nonempty :=
-  ⟨by simp, ⟨0⟩, fun _ => Set.univ_nonempty⟩
+/-- Dictatorship of voter 0: the winner is voter 0's top choice. -/
+def dict : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3) := fun P => {a | (P 0 a : ℕ) = 0}
 
-/-- Same with 2 voters (a nonempty voter set larger than one). -/
-example : Nonempty (Fin 2) ∧ 3 ≤ Fintype.card (Fin 4) := ⟨⟨0⟩, by simp⟩
+lemma dict_eq (P : Fin 2 → Ballot (Fin 3)) : dict P = {(P 0).symm ⟨0, by simp⟩} := by
+  ext a
+  simp only [dict, Set.mem_ofPred_eq, Set.mem_singleton_iff]
+  constructor
+  · intro h; rw [Equiv.eq_symm_apply]; exact Fin.ext h
+  · rintro rfl; simp
+
+/-- All hypotheses hold together: 3 candidates, 2 voters, and the dictatorship of voter 0 has
+nonempty winner sets, is nonimposed, and neither kind of voter can manipulate it. -/
+example : 3 ≤ Fintype.card (Fin 3) ∧ Nonempty (Fin 2) ∧ (∀ P, (dict P).Nonempty) ∧
+    NonImposed dict ∧ ¬ OptimistCanGain dict ∧ ¬ PessimistCanGain dict := by
+  refine ⟨by simp, ⟨0⟩, fun P => by simp [dict_eq], ?_, ?_, ?_⟩
+  · intro x
+    refine ⟨fun _ => ballot3 (Equiv.swap 0 x), ?_⟩
+    rw [dict_eq]; congr 1
+  · rintro ⟨P, P', i, hP, x, hx, hlt⟩
+    rw [dict_eq] at hx
+    by_cases hi : i = 0
+    · subst hi
+      have := hlt _ (by rw [dict_eq]; rfl)
+      simp at this
+    · have h0 : P' 0 = P 0 := hP 0 (Ne.symm hi)
+      have := hlt x (by rw [dict_eq, ← h0]; exact hx)
+      exact lt_irrefl _ this
+  · rintro ⟨P, P', i, hP, x, hx, hlt⟩
+    by_cases hi : i = 0
+    · subst hi
+      rw [dict_eq, Set.mem_singleton_iff] at hx
+      subst hx
+      have := hlt ((P' 0).symm ⟨0, by simp⟩) (by rw [dict_eq]; rfl)
+      simp at this
+    · have h0 : P' 0 = P 0 := hP 0 (Ne.symm hi)
+      have := hlt x (by rw [dict_eq, h0]; rw [dict_eq] at hx; exact hx)
+      exact lt_irrefl _ this
+
+/-- …and its weak dictator is voter 0, so the conclusion holds there (as it must). -/
+example : WeaklyDictatorial dict := ⟨0, fun _ _ h => h⟩
 
 /-! ### Concrete checks -/
 
-/-- "Everyone wins" is anonymous, not imposed, and elects every top choice (disjunct 3). -/
-example : Anonymous (fun _ => Set.univ : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) ∧
-    ¬ Imposed (fun _ => Set.univ : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) ∧
-    TopsAlwaysWin (fun _ => Set.univ : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) := by
-  refine ⟨fun _ _ => rfl, ?_, fun _ _ _ _ => Set.mem_univ _⟩
-  rintro ⟨a, ha⟩
-  exact ha (fun _ => ballot3 1) (Set.mem_univ a)
-
-/-- The constant system "candidate 0 always wins" is imposed: candidate 1 never wins. -/
-example : Imposed (fun _ => {0} : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) :=
-  ⟨1, fun _ h => by simp at h⟩
-
-/-- The dictatorship of voter 0 (winner = voter 0's top choice) is not anonymous with 2 voters:
-voter 0 ranks 0 first and voter 1 ranks 1 first; swapping them changes the winner from 0 to 1. -/
-example : ¬ Anonymous (fun P => {a | (P 0 a : ℕ) = 0} : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) := by
+/-- "Everyone wins" is imposed: candidate 0 is never the *sole* winner (it is always one of
+three). This is exactly the gap Gödel found in the first quote. -/
+example : ¬ NonImposed (fun _ => Set.univ : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) := by
   intro h
-  have := h (fun j => if j = 0 then ballot3 1 else ballot3 (Equiv.swap 0 1)) (Equiv.swap 0 1)
-  have h0 := congrArg (fun s : Set (Fin 3) => (0 : Fin 3) ∈ s) this
-  simp [ballot3, Equiv.swap_apply_def] at h0
+  obtain ⟨P, hP⟩ := h 0
+  have : (1 : Fin 3) ∈ ({0} : Set (Fin 3)) := hP ▸ Set.mem_univ 1
+  simp at this
 
-/-- With one voter, "elect the candidate you rank last" is optimistically manipulable:
-the honest ballot `0 > 1 > 2` elects `2`; voting `0 > 2 > 1` instead elects `1`, which the
-voter ranks above `2` (rank 1 < rank 2). -/
-example : OptimisticManipulable
+/-- The constant rule "candidate 0 always wins" is imposed: candidate 1 is never the winner. -/
+example : ¬ NonImposed (fun _ => {0} : (Fin 2 → Ballot (Fin 3)) → Set (Fin 3)) := by
+  intro h
+  obtain ⟨P, hP⟩ := h 1
+  have := congrArg (fun s : Set (Fin 3) => (1 : Fin 3) ∈ s) hP
+  simp at this
+
+/-- With one voter, "elect the candidate you rank last" can be manipulated by an optimist:
+honest `0 > 1 > 2` elects `2`; voting `0 > 2 > 1` elects `1`, which she ranks higher (1 < 2). -/
+example : OptimistCanGain
     (fun P => {a | (P 0 a : ℕ) = 2} : (Fin 1 → Ballot (Fin 3)) → Set (Fin 3)) := by
-  refine ⟨fun _ => ballot3 1, fun _ => ballot3 (Equiv.swap 1 2), 0, fun j hj => (hj (Subsingleton.elim j 0)).elim,
-    1, ?_, ?_⟩
+  refine ⟨fun _ => ballot3 1, fun _ => ballot3 (Equiv.swap 1 2), 0,
+    fun j hj => (hj (Subsingleton.elim j 0)).elim, 1, ?_, ?_⟩
   · simp [ballot3, Equiv.swap_apply_def]
   · intro y hy
     fin_cases y <;> simp_all [ballot3, Fin.lt_def]
 
-/-- …and it is also pessimistically manipulable: in the same switch the honest winner `2` is
-excluded, ranked below the new winner `1`. -/
-example : PessimisticManipulable
+/-- …and by a pessimist: in the same switch her worst honest winner `2` is replaced by `1`. -/
+example : PessimistCanGain
     (fun P => {a | (P 0 a : ℕ) = 2} : (Fin 1 → Ballot (Fin 3)) → Set (Fin 3)) := by
-  refine ⟨fun _ => ballot3 1, fun _ => ballot3 (Equiv.swap 1 2), 0, fun j hj => (hj (Subsingleton.elim j 0)).elim,
-    2, ?_, ?_⟩
+  refine ⟨fun _ => ballot3 1, fun _ => ballot3 (Equiv.swap 1 2), 0,
+    fun j hj => (hj (Subsingleton.elim j 0)).elim, 2, ?_, ?_⟩
   · simp [ballot3]
   · intro y hy
     fin_cases y <;> simp_all [ballot3, Fin.lt_def, Equiv.swap_apply_def]
