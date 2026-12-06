@@ -2,3 +2,4 @@
 import Theorems.DugganSchwartz.A
 import Theorems.DugganSchwartz.Equiv
 import Theorems.DugganSchwartz.B
+import Theorems.DugganSchwartz.Proof

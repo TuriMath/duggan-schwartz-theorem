@@ -1,0 +1,14 @@
+{
+  "slug": "DugganSchwartz",
+  "issue": "TuriMath/duggan-schwartz-theorem#1",
+  "tier": 3,
+  "source": "Duggan & Schwartz, Soc. Choice Welf. 17 (2000) 85-93; statement as in Taylor (2002) / Endriss COMSOC slides",
+  "statement_provenance": "blind-double",
+  "verdict": "proved",
+  "attempts": {"formalize_rounds": 2, "equiv": 2, "prove": 4},
+  "mathlib_lemmas": ["Finset.exists_min_image", "Finset.card_lt_card", "Finset.card_le_two", "Finset.eq_singleton_iff_unique_mem", "Finset.pair_comm", "Function.update_eq_self", "Function.update_idem", "Fintype.equivFin"],
+  "calibration": false,
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "mathlib_rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+  "notes": "First statement (Wikipedia 'imposed' reading) was false; Godel refuted it with a Lean counterexample on PR #2, and the papers' form (nonimposed = every candidate is the sole winner somewhere) was formalized instead. The paper proof was paywalled or scanned, so the proof is our own. Elementary consequences of the two immunities give pair-IIA, removal and link lemmas on triple-on-top profiles. These make the strict pairwise relation transitive, so Gibbard's oligarchy argument (decisive sets closed under intersection) yields a veto voter d. A witness-profile walk then shows d is a weak dictator: d ranks t,u on top; the others start at u,t on top and move to u first, t last. Winners stay inside {t,u} by unanimity plus singleton monotonicity, and the pessimist condition keeps t among them. Took 3 paper turns: the extension past 3 candidates was the hard part until the witness profile."
+}
